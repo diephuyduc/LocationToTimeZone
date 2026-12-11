@@ -1,0 +1,42 @@
+name: Update Data & Release AAR
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 3 1 * *' # Tự động kiểm tra dữ liệu mới ngày 1 hàng tháng
+
+permissions:
+  contents: write
+
+jobs:
+  build-aar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Python & Shapely
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install shapely
+
+      - name: Pull latest timezone-boundary-builder & build .tzx
+        run: python3 scripts/update_and_build.py
+
+      - name: Setup Android SDK & Build AAR
+        uses: gradle/actions/setup-gradle@v4
+      - run: gradle :tzlookup:assembleRelease :tzlookup:testReleaseUnitTest
+
+      - name: Upload AAR Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          files: |
+            tzlookup/build/outputs/aar/tzlookup-release.aar
+            tzlookup/src/main/assets/data_version.txt
